@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>真实地址生成器</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; background: #f6f7f9; color: #222; line-height: 1.6; }
+  #map { height: 300px; border-radius: 12px; margin-top: 16px; z-index: 0; }
+  #mapLine { font-size: 13px; color: #666; margin-top: 8px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 14px; margin: 0 0 20px; }
+  .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 18px; font-size: 15px; background: #2563eb; color: #fff; }
+  button:hover { background: #1d4ed8; }
+  button.secondary { background: #e5e7eb; color: #222; padding: 6px 10px; font-size: 13px; }
+  select { padding: 9px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 9px 6px; border-bottom: 1px solid #eef0f2; vertical-align: middle; }
+  td.label { width: 72px; color: #666; }
+  td.value { font-weight: 600; word-break: break-all; }
+  td.copy { width: 64px; text-align: right; }
+  .disclaimer { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 14px 16px; font-size: 14px; color: #92400e; }
+  .history-item { padding: 8px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .history-item:last-child { border-bottom: none; }
+  .muted { color: #888; font-size: 13px; }
+  #ipLine { font-size: 13px; color: #666; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>真实地址生成器</h1>
+<p class="sub">地址取自公开的真实地址模板（街道 / 城市 / 州 / 邮编 / 区号整条匹配），姓名、电话与 SSN 为随机生成。</p>
+
+<div class="card">
+  <div class="controls">
+    <label for="stateFilter">地区筛选：</label>
+    <select id="stateFilter">
+      <option value="ALL">全部</option>
+    </select>
+    <button id="generateBtn" type="button">生成地址</button>
+  </div>
+  <div id="ipLine">当前 IP：检测中…</div>
+  <table id="resultTable" aria-label="生成的地址信息">
+    <tbody>
+      <tr><td class="label">姓名</td><td class="value" id="v-name">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-name">复制</button></td></tr>
+      <tr><td class="label">电话</td><td class="value" id="v-phone">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-phone">复制</button></td></tr>
+      <tr><td class="label">SSN</td><td class="value" id="v-ssn">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-ssn">复制</button></td></tr>
+      <tr><td class="label">街道</td><td class="value" id="v-street">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-street">复制</button></td></tr>
+      <tr><td class="label">城市</td><td class="value" id="v-city">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-city">复制</button></td></tr>
+      <tr><td class="label">州</td><td class="value" id="v-state">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-state">复制</button></td></tr>
+      <tr><td class="label">邮编</td><td class="value" id="v-zip">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-zip">复制</button></td></tr>
+      <tr><td class="label">国家</td><td class="value" id="v-country">—</td><td class="copy"><button class="secondary" type="button" data-copy="v-country">复制</button></td></tr>
+    </tbody>
+  </table>
+  <div id="map" aria-label="地址地图"></div>
+  <div id="mapLine">地图：定位中…</div>
+  <p style="margin:8px 0 0;"><a id="mapsLink" href="#" target="_blank" rel="noopener">在 Google 地图上查看</a> · <a id="osmLink" href="#" target="_blank" rel="noopener">在 OpenStreetMap 上查看</a></p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:17px;margin:0 0 8px;">本机 IP 与地理位置</h2>
+  <table aria-label="本机 IP 信息">
+    <tbody>
+      <tr><td class="label">IP 地址</td><td class="value" id="ip-addr">检测中…</td></tr>
+      <tr><td class="label">国家</td><td class="value" id="ip-country">—</td></tr>
+      <tr><td class="label">地区</td><td class="value" id="ip-region">—</td></tr>
+      <tr><td class="label">城市</td><td class="value" id="ip-city">—</td></tr>
+      <tr><td class="label">邮编</td><td class="value" id="ip-postal">—</td></tr>
+      <tr><td class="label">经纬度</td><td class="value" id="ip-coords">—</td></tr>
+      <tr><td class="label">时区</td><td class="value" id="ip-timezone">—</td></tr>
+      <tr><td class="label">运营商</td><td class="value" id="ip-isp">—</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="font-size:17px;margin:0 0 8px;">历史记录（最近 10 条）</h2>
+  <div id="history"><p class="muted">暂无记录，点击“生成地址”开始。</p></div>
+  <p><button class="secondary" id="clearHistoryBtn" type="button">清空历史</button></p>
+</div>
+
+<div class="disclaimer">
+  仅供测试学习，地址为公开的真实地址模板，姓名、电话与 SSN 为随机生成，不对应任何真实个人，请勿用于实际或法律用途。
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  var G = window.AddressGenerator;
+  if (!G) { document.getElementById('v-name').textContent = 'app.js 加载失败'; return; }
+
+  // 州名中英对照：菜单用中文显示，值仍用英文缩写过滤
+  var STATE_CN = { 'AK':'阿拉斯加州', 'AZ':'亚利桑那州', 'CA':'加利福尼亚州', 'CO':'科罗拉多州', 'CT':'康涅狄格州', 'DC':'华盛顿特区', 'FL':'佛罗里达州', 'GA':'佐治亚州', 'HI':'夏威夷州', 'IL':'伊利诺伊州', 'IN':'印第安纳州', 'LA':'路易斯安那州', 'MA':'马萨诸塞州', 'MD':'马里兰州', 'MI':'密歇根州', 'MN':'明尼苏达州', 'MO':'密苏里州', 'NC':'北卡罗来纳州', 'NE':'内布拉斯加州', 'NM':'新墨西哥州', 'NV':'内华达州', 'NY':'纽约州', 'OH':'俄亥俄州', 'OK':'俄克拉荷马州', 'OR':'俄勒冈州', 'PA':'宾夕法尼亚州', 'RI':'罗得岛州', 'TN':'田纳西州', 'TX':'德克萨斯州', 'UT':'犹他州', 'VA':'弗吉尼亚州', 'VT':'佛蒙特州', 'WA':'华盛顿州', 'WI':'威斯康星州' };
+  // 地区筛选：按州去重排序
+  var states = [];
+  G.ADDRESSES.forEach(function (a) { if (states.indexOf(a.state) === -1) states.push(a.state); });
+  states.sort();
+  var sel = document.getElementById('stateFilter');
+  states.forEach(function (s) {
+    var o = document.createElement('option');
+    o.value = s; o.textContent = STATE_CN[s] || s;
+    sel.appendChild(o);
+  });
+
+  var history = [];
+  try {
+    var saved = localStorage.getItem('addr_history');
+    if (saved) history = JSON.parse(saved) || [];
+  } catch (e) { history = []; }
+
+  function renderHistory() {
+    var box = document.getElementById('history');
+    if (!history.length) { box.innerHTML = '<p class="muted">暂无记录，点击“生成地址”开始。</p>'; return; }
+    box.innerHTML = history.map(function (r) {
+      return '<div class="history-item">' + r.name + ' · ' + r.phone + ' · ' + r.street + ', ' + r.city + ', ' + r.state + ' ' + r.zip + '</div>';
+    }).join('');
+  }
+  renderHistory();
+
+  function setText(id, text) { document.getElementById(id).textContent = text; }
+
+  // 地图：Leaflet + OpenStreetMap 瓦片，无需 Key。每次生成后用 Nominatim
+  // 把地址转成经纬度打点；查不到或超时就只显示文字地址，不阻塞生成。
+  var mapObj = null, mapMarker = null, mapSeq = 0;
+  function initMap() {
+    if (mapObj || typeof L === 'undefined') return;
+    try {
+      mapObj = L.map('map').setView([39.5, -98.35], 4);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(mapObj);
+    } catch (e) { mapObj = null; }
+  }
+  function showOnMap(r) {
+    var addr = r.street + ', ' + r.city + ', ' + r.state + ' ' + r.zip + ', United States';
+    var line = document.getElementById('mapLine');
+    document.getElementById('mapsLink').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);
+    document.getElementById('osmLink').href = 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(addr);
+    initMap();
+    if (typeof fetch === 'undefined') { line.textContent = '地图：' + addr; return; }
+    var seq = ++mapSeq;
+    var ctrl = null;
+    try { ctrl = new AbortController(); } catch (e) {}
+    var timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 5000);
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr),
+      ctrl ? { signal: ctrl.signal, headers: { 'Accept': 'application/json' } } : {})
+      .then(function (res) { return res.json(); })
+      .then(function (d) {
+        clearTimeout(timer);
+        if (seq !== mapSeq || !d || !d[0]) { line.textContent = '地图：未定位到该地址，' + addr; return; }
+        var lat = parseFloat(d[0].lat), lon = parseFloat(d[0].lon);
+        line.textContent = '地图：' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ' · ' + addr;
+        if (!mapObj) return;
+        mapObj.setView([lat, lon], 16);
+        if (mapMarker) mapObj.removeLayer(mapMarker);
+        mapMarker = L.marker([lat, lon]).addTo(mapObj).bindPopup(addr).openPopup();
+      })
+      .catch(function () {
+        clearTimeout(timer);
+        if (seq === mapSeq) line.textContent = '地图：定位失败，' + addr;
+      });
+  }
+
+  function doGenerate() {
+    var r = G.generate(sel.value);
+    setText('v-name', r.name);
+    setText('v-phone', r.phone);
+    setText('v-ssn', r.ssn);
+    setText('v-street', r.street);
+    setText('v-city', r.city);
+    setText('v-state', (STATE_CN[r.state] || r.state) + ' (' + r.state + ')');
+    setText('v-zip', r.zip);
+    setText('v-country', r.country);
+    showOnMap(r);
+    history.unshift(r);
+    history = history.slice(0, 10);
+    try { localStorage.setItem('addr_history', JSON.stringify(history)); } catch (e) {}
+    renderHistory();
+  }
+
+  document.getElementById('generateBtn').addEventListener('click', doGenerate);
+
+  // 手动改筛选后，IP 行不再写“已自动筛选”，避免误解
+  sel.addEventListener('change', function () {
+    var line = document.getElementById('ipLine');
+    line.textContent = line.textContent.replace('（已自动筛选）', '');
+  });
+
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.getAttribute('data-copy')).textContent;
+      if (!text || text === '—') return;
+      function done() { btn.textContent = '已复制'; setTimeout(function () { btn.textContent = '复制'; }, 1200); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else { fallbackCopy(text, done); }
+    });
+  });
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  document.getElementById('clearHistoryBtn').addEventListener('click', function () {
+    history = [];
+    try { localStorage.removeItem('addr_history'); } catch (e) {}
+    renderHistory();
+  });
+
+  // IP 定位：用州英文全名反查缩写（如 California -> CA）
+  var STATE_EN = { 'Alaska':'AK', 'Arizona':'AZ', 'California':'CA', 'Colorado':'CO', 'Connecticut':'CT', 'District of Columbia':'DC', 'Florida':'FL', 'Georgia':'GA', 'Hawaii':'HI', 'Illinois':'IL', 'Indiana':'IN', 'Louisiana':'LA', 'Massachusetts':'MA', 'Maryland':'MD', 'Michigan':'MI', 'Minnesota':'MN', 'Missouri':'MO', 'North Carolina':'NC', 'Nebraska':'NE', 'New Mexico':'NM', 'Nevada':'NV', 'New York':'NY', 'Ohio':'OH', 'Oklahoma':'OK', 'Oregon':'OR', 'Pennsylvania':'PA', 'Rhode Island':'RI', 'Tennessee':'TN', 'Texas':'TX', 'Utah':'UT', 'Virginia':'VA', 'Vermont':'VT', 'Washington':'WA', 'Wisconsin':'WI' };
+  function stateFromRegion(region) {
+    if (!region) return null;
+    return STATE_EN[region] || null;
+  }
+
+  // IP 检测是可选的：先查 IP 定位（ipwho.is，一次返回 IP+城市+州），
+  // 定位到的州在模板里就自动选上该州再生成；查不到、不在美国、
+  // 州不在模板里、超时 3 秒，都直接随机生成，绝不阻塞。
+  function detectIpAndGenerate() {
+    var line = document.getElementById('ipLine');
+    function setIpInfo(d) {
+      function v(id, text) { var el = document.getElementById(id); if (el) el.textContent = text || '—'; }
+      if (!d || !d.ip) {
+        v('ip-addr', '未检测到'); v('ip-country', '—'); v('ip-region', '—'); v('ip-city', '—');
+        v('ip-postal', '—'); v('ip-coords', '—'); v('ip-timezone', '—'); v('ip-isp', '—');
+        return;
+      }
+      v('ip-addr', d.ip);
+      v('ip-country', (d.country || '') + (d.country_code ? ' (' + d.country_code + ')' : ''));
+      v('ip-region', d.region || '—');
+      v('ip-city', d.city || '—');
+      v('ip-postal', d.postal || '—');
+      v('ip-coords', (d.latitude != null && d.longitude != null) ? d.latitude + ', ' + d.longitude : '—');
+      v('ip-timezone', d.timezone ? (d.timezone.id || d.timezone) + (d.timezone.abbr ? ' (' + d.timezone.abbr + ')' : '') : '—');
+      v('ip-isp', d.connection ? (d.connection.isp || d.connection.org || '—') + (d.connection.asn ? ' · ASN ' + d.connection.asn : '') : ((d.org || '—') + (d.asn ? ' · ' + d.asn : '')));
+    }
+    function finish(ipText, regionText) {
+      line.textContent = '当前 IP：' + ipText + (regionText ? ' · 地区：' + regionText : '');
+    }
+    function generateFallback() { setIpInfo(null); finish('未检测到'); doGenerate(); }
+    if (typeof fetch === 'undefined') { generateFallback(); return; }
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; generateFallback(); } }, 3000);
+    function tryNext(urls, idx) {
+      if (done || idx >= urls.length) { if (!done) { done = true; clearTimeout(timer); generateFallback(); } return; }
+      fetch(urls[idx])
+        .then(function (res) { return res.json(); })
+        .then(function (d) {
+          if (done) return;
+          // ipwho.is: {ip, city, region, country_code}；ipapi.co: {ip, city, region, country_code}
+          var abbr = stateFromRegion(d && d.region);
+          var ip = d && d.ip ? d.ip : '未检测到';
+          if (abbr && d.country_code !== 'US' && d.country !== 'United States' && d.country_code) {
+            // 非美国 IP：只显示 IP，不自动筛选
+            done = true; clearTimeout(timer); setIpInfo(d); finish(ip); doGenerate(); return;
+          }
+          if (abbr) {
+            done = true; clearTimeout(timer);
+            sel.value = abbr;
+            var cn = STATE_CN[abbr] || abbr;
+            setIpInfo(d);
+            finish(ip, cn + (d.city ? ' ' + d.city : '') + '（已自动筛选）');
+            doGenerate();
+          } else if (idx + 1 < urls.length) {
+            tryNext(urls, idx + 1);
+          } else {
+            done = true; clearTimeout(timer); setIpInfo(d); finish(ip); doGenerate();
+          }
+        })
+        .catch(function () { tryNext(urls, idx + 1); });
+    }
+    tryNext(['https://ipwho.is/', 'https://ipapi.co/json/'], 0);
+  }
+
+  detectIpAndGenerate();
+})();
+</script>
+</body>
+</html>
