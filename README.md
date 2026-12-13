@@ -1,5 +1,11 @@
 # 真实地址生成器（干净重写版）
 
+## 📺 YouTube 视频教程 / Video Tutorials
+
+- [白嫖云实验室 Free Cloud Lab（中英教程 / Tutorials）](https://www.youtube.com/@FreeCloudLab)
+
+
+
 纯静态：`index.html` + `app.js` 即可。地址全部来自 `app.js` 里的公开真实地址模板表（304 条，59 个城市，34 个州，街道 / 城市 / 州 / 邮编 / 区号整条匹配），姓名随机、电话区号取自同一条地址、后 7 位随机，SSN 按社保局有效格式随机生成。不含邮箱。
 
 - IP 自动定位：打开网页先查 IP 定位（ipwho.is，备选 ipapi.co，3 秒超时），定位到的州在模板里就自动选上该州再生成；查不到、非美国、州不在模板里就随机生成。
